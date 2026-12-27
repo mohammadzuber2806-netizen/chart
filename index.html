@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lobby Chat</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <form id="join" class="center">
+    <h1>Lobby Chat</h1>
+    <p>Join a group of up to 50 people. Messages are not saved.</p>
+    <input id="name" placeholder="Your nickname" maxlength="20" required>
+    <button>Join</button>
+  </form>
+  <header class="chat" hidden>
+    <div><strong id="group"></strong><br><small id="count"></small></div>
+    <button id="exit" type="button">Exit</button>
+  </header>
+  <div id="topic" class="chat" hidden></div>
+  <div id="messages" class="chat" hidden></div>
+  <form id="send" class="chat" hidden>
+    <input id="text" placeholder="Type a message" maxlength="500" autocomplete="off">
+    <button>Send</button>
+  </form>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const socket = io();
+let size = 50;
+
+function show(inChat) {
+  $('join').hidden = inChat;
+  document.querySelectorAll('.chat').forEach(e => e.hidden = !inChat);
+  if (!inChat) $('messages').replaceChildren();
+}
+// textContent only, so nobody can inject HTML
+function add(cls, text, name) {
+  const div = document.createElement('div');
+  div.className = cls;
+  if (name) { const b = document.createElement('b'); b.textContent = name; div.append(b); }
+  div.append(text);
+  $('messages').append(div);
+  while ($('messages').children.length > 300) $('messages').firstChild.remove();
+  $('messages').scrollTop = $('messages').scrollHeight;
+}
+$('join').onsubmit = e => {
+  e.preventDefault();
+  if (!socket.connected) return;
+  socket.emit('join', $('name').value, r => {
+    size = r.size;
+    $('group').textContent = 'Group ' + r.group;
+    $('topic').textContent = 'Topic: ' + r.topic;
+    show(true);
+  });
+};
+$('send').onsubmit = e => {
+  e.preventDefault();
+  if (!$('text').value.trim()) return;
+  socket.emit('message', $('text').value);
+  $('text').value = '';
+};
+$('exit').onclick = () => { socket.emit('leave'); show(false); };
+socket.on('message', m => add(m.from === socket.id ? 'msg me' : 'msg', m.text, m.name));
+socket.on('notice', t => add('notice', t));
+socket.on('count', n => $('count').textContent = n + ' / ' + size + ' members');
+socket.on('topic', t => $('topic').textContent = 'Topic: ' + t);
+socket.on('disconnect', () => show(false));
+</script>
+</body>
+</html>
