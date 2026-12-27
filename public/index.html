@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Lobby Chat</title><link rel="stylesheet" href="style.css">
+<style>.msg a{color:#4f46e5;text-decoration:underline}.me .msg a{color:#fff}</style>
 </head>
-<body style="color: blue;">
+<body>
 <div id="join" class="center">
   <form id="joinForm" class="card">
     <div class="logo">💬</div>
@@ -52,13 +53,27 @@ function add(node) {
   while (list.children.length > 300) list.firstChild.remove();
   list.scrollTop = list.scrollHeight;
 }
+// turns web addresses into links that open in a new tab
+function linkify(text) {
+  return text.split(/((?:https?:\/\/|www\.)[^\s<>"]+)/gi).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const url = part.replace(/[.,!?;:'")\]]+$/, ''); // leave out trailing punctuation
+    const a = el('', url, 'a');
+    a.href = /^www\./i.test(url) ? 'https://' + url : url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    const rest = document.createDocumentFragment();
+    rest.append(a, part.slice(url.length));
+    return rest;
+  });
+}
 function bubble(m) {
   const row = el(m.from === socket.id ? 'row me' : 'row', '');
   const hue = [...m.name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0);
   const avatar = el('avatar', [...m.name][0].toUpperCase());
   avatar.style.background = 'hsl(' + hue + ' 60% 48%)';
   const msg = el('msg', '');
-  msg.append(el('', m.name, 'b'), m.text);
+  msg.append(el('', m.name, 'b'), ...linkify(m.text));
   row.append(avatar, msg);
   add(row);
 }
