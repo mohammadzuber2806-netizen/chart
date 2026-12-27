@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Lobby Chat</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="join" class="center">
+  <form id="joinForm" class="card">
+    <div class="logo">💬</div>
+    <h1>Lobby Chat</h1>
+    <p>Join a group of up to 50 people. Messages are not saved.</p>
+    <input id="name" placeholder="Your nickname" maxlength="20" required>
+    <button>Join chat</button>
+  </form>
+</div>
+<div id="room" class="room" hidden>
+  <header class="side">
+    <div><h2 id="group"></h2><small id="count"></small></div>
+    <div class="topic"><span>TOPIC</span><div id="topic"></div></div>
+    <button id="exit" type="button">Exit</button>
+  </header>
+  <section class="chat">
+    <div id="messages"></div>
+    <form id="send">
+      <input id="text" placeholder="Type a message" maxlength="500" autocomplete="off">
+      <button>Send</button>
+    </form>
+  </section>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const socket = io();
+let size = 50;
+
+function show(inChat) {
+  $('join').hidden = inChat;
+  $('room').hidden = !inChat;
+  if (!inChat) $('messages').replaceChildren();
+}
+// textContent only, so nobody can inject HTML
+function el(cls, text, tag = 'div') {
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.textContent = text;
+  return e;
+}
+function add(node) {
+  const list = $('messages');
+  list.append(node);
+  while (list.children.length > 300) list.firstChild.remove();
+  list.scrollTop = list.scrollHeight;
+}
+function bubble(m) {
+  const row = el(m.from === socket.id ? 'row me' : 'row', '');
+  const hue = [...m.name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0);
+  const avatar = el('avatar', [...m.name][0].toUpperCase());
+  avatar.style.background = 'hsl(' + hue + ' 60% 48%)';
+  const msg = el('msg', '');
+  msg.append(el('', m.name, 'b'), m.text);
+  row.append(avatar, msg);
+  add(row);
+}
+$('joinForm').onsubmit = e => {
+  e.preventDefault();
+  if (!socket.connected) return;
+  socket.emit('join', $('name').value, r => {
+    size = r.size;
+    $('group').textContent = 'Group ' + r.group;
+    $('topic').textContent = r.topic;
+    show(true);
+  });
+};
+$('send').onsubmit = e => {
+  e.preventDefault();
+  if (!$('text').value.trim()) return;
+  socket.emit('message', $('text').value);
+  $('text').value = '';
+};
+$('exit').onclick = () => { socket.emit('leave'); show(false); };
+socket.on('message', bubble);
+socket.on('notice', t => add(el('notice', t)));
+socket.on('count', n => $('count').textContent = n + ' / ' + size + ' members');
+socket.on('topic', t => $('topic').textContent = t);
+socket.on('disconnect', () => show(false));
+</script>
+</body>
+</html>

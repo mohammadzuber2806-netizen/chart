@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lobby Chat Admin</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="center">
+  <form id="f" class="card">
+    <h1>Set the topic</h1>
+    <input id="pw" type="password" placeholder="Admin password" required>
+    <textarea id="t" rows="4" maxlength="300" placeholder="What should everyone talk about?" required></textarea>
+    <button>Update all groups</button>
+    <p id="out"></p>
+  </form>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+f.onsubmit = e => {
+  e.preventDefault();
+  socket.emit('set-topic', { password: pw.value, topic: t.value }, msg => out.textContent = msg);
+};
+</script>
+</body>
+</html>
